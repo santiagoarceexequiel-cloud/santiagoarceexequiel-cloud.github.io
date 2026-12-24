@@ -1287,6 +1287,11 @@ var Zappy_ = (function(exports) {
 		};
 	};
 	var sinAcentos = (s) => s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+	/** Los que quedan en la cuenta de InfoAuto. La agencia empezó con 100. */
+	var creditos = () => {
+		var _props$getProperty2;
+		return Number((_props$getProperty2 = props().getProperty("creditos")) !== null && _props$getProperty2 !== void 0 ? _props$getProperty2 : 100);
+	};
 	var ACCIONES = {
 		yo: {
 			roles: TODOS,
@@ -1545,11 +1550,21 @@ var Zappy_ = (function(exports) {
 		ajustes: {
 			roles: VENTA,
 			f: () => {
-				var _props$getProperty2;
+				var _props$getProperty3;
 				return _objectSpread2(_objectSpread2({}, ajustes()), {}, {
-					cotizacion: Number((_props$getProperty2 = props().getProperty("cotizacion")) !== null && _props$getProperty2 !== void 0 ? _props$getProperty2 : 0),
-					reconoce: hayClave()
+					cotizacion: Number((_props$getProperty3 = props().getProperty("cotizacion")) !== null && _props$getProperty3 !== void 0 ? _props$getProperty3 : 0),
+					reconoce: hayClave(),
+					creditos: creditos()
 				});
+			}
+		},
+		ponerCreditos: {
+			roles: OFICINA,
+			escribe: true,
+			f: (c, n) => {
+				if (!Number.isInteger(n) || n < 0 || n > 1e5) throw new Error("Revisá los créditos.");
+				props().setProperty("creditos", String(n));
+				anotar(c, "Créditos de InfoAuto", String(n));
 			}
 		},
 		claveFotos: {
@@ -1573,13 +1588,14 @@ var Zappy_ = (function(exports) {
 		},
 		referencias: {
 			roles: VENTA,
-			f: ({ t }) => t.todas("Referencias").slice(-500).map(({ fecha, marca, modelo, anio, tabla, valor }) => ({
+			f: ({ t }) => t.todas("Referencias").slice(-500).map(({ fecha, marca, modelo, anio, tabla, valor, cargado_por }) => ({
 				fecha,
 				marca,
 				modelo,
 				anio,
 				tabla,
-				valor
+				valor,
+				cargado_por
 			}))
 		},
 		guardarReferencia: {
@@ -1593,14 +1609,17 @@ var Zappy_ = (function(exports) {
 					tabla: numero(p === null || p === void 0 ? void 0 : p.tabla),
 					valor: numero(p === null || p === void 0 ? void 0 : p.valor)
 				};
-				if (!x.marca || !x.modelo || !x.anio || !x.tabla) throw new Error("Faltan los datos del auto.");
-				if (x.valor < x.tabla / 3 || x.valor > x.tabla * 3) throw new Error("Ese valor está muy lejos del estimado. Revisá que no falte o sobre un cero.");
+				if (!x.marca || !x.modelo || !x.anio) throw new Error("Faltan los datos del auto.");
+				if (x.valor < 1e5 || x.tabla && (x.valor < x.tabla / 3 || x.valor > x.tabla * 3)) throw new Error("Ese valor no parece correcto. Revisá que no falte o sobre un cero.");
 				const ya = t.todas("Referencias").find((r) => r.fecha === hoy() && r.marca === x.marca && r.modelo === x.modelo && r.anio === x.anio);
 				if (ya) t.cambiar("Referencias", ya, _objectSpread2(_objectSpread2({}, x), {}, { cargado_por: yo.nombre }));
-				else t.agregar("Referencias", [_objectSpread2(_objectSpread2({
-					id: id(),
-					fecha: hoy()
-				}, x), {}, { cargado_por: yo.nombre })]);
+				else {
+					t.agregar("Referencias", [_objectSpread2(_objectSpread2({
+						id: id(),
+						fecha: hoy()
+					}, x), {}, { cargado_por: yo.nombre })]);
+					props().setProperty("creditos", String(Math.max(0, creditos() - 1)));
+				}
 			}
 		},
 		guardarAjustes: {
@@ -1729,7 +1748,7 @@ var Zappy_ = (function(exports) {
 		cuenta: {
 			roles: COBRO,
 			f: ({ t }, vid) => {
-				var _props$getProperty3;
+				var _props$getProperty4;
 				const { vivas, cuotas } = cuentas(t), v = vivas.get(vid);
 				if (!v) throw new Error("No existe esa venta.");
 				return {
@@ -1738,7 +1757,7 @@ var Zappy_ = (function(exports) {
 					auto: v.auto,
 					moneda: v.moneda,
 					cuotas: v.cuotas,
-					cotizacion: Number((_props$getProperty3 = props().getProperty("cotizacion")) !== null && _props$getProperty3 !== void 0 ? _props$getProperty3 : 0),
+					cotizacion: Number((_props$getProperty4 = props().getProperty("cotizacion")) !== null && _props$getProperty4 !== void 0 ? _props$getProperty4 : 0),
 					pendientes: cuotas.filter((q) => q.venta_id === vid && q.saldo > 0).map(({ id, tipo, numero, vence, saldo }) => ({
 						id,
 						tipo,
