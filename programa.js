@@ -658,6 +658,187 @@ var Zappy_ = (function(exports) {
 		if (u) t.cambiar("Autos", u, { estado: "retirado" });
 		return v;
 	}
+	// src/servidor/redes.ts
+	var API = "https://graph.facebook.com/v26.0/";
+	var props$4 = () => PropertiesService.getScriptProperties();
+	var guardada = () => {
+		var _props$getProperty;
+		return JSON.parse((_props$getProperty = props$4().getProperty("meta")) !== null && _props$getProperty !== void 0 ? _props$getProperty : "null");
+	};
+	/** Lo que puede saber la pantalla: nunca el permiso. */
+	var redes = () => {
+		const m = guardada();
+		return m && {
+			facebook: m.nombre,
+			instagram: m.usuario,
+			vence: m.vence ? (/* @__PURE__ */ new Date(m.vence * 1e3)).toISOString().slice(0, 10) : ""
+		};
+	};
+	function graph(ruta, token, datos, metodo) {
+		var _ref, _e$error_user_msg;
+		const r = UrlFetchApp.fetch(API + ruta, _objectSpread2({
+			method: metodo !== null && metodo !== void 0 ? metodo : datos ? "post" : "get",
+			muteHttpExceptions: true,
+			headers: { Authorization: "Bearer " + token }
+		}, datos ? { payload: datos } : {}));
+		let x = null;
+		try {
+			x = JSON.parse(r.getContentText());
+		} catch (_unused) {}
+		const e = x === null || x === void 0 ? void 0 : x.error;
+		if (!e && x && r.getResponseCode() < 400) return x;
+		if ((e === null || e === void 0 ? void 0 : e.code) === 190) throw new Error("El permiso de Meta se venció o fue quitado. El administrador tiene que conectarlo de nuevo en Ajustes.");
+		if ((e === null || e === void 0 ? void 0 : e.code) === 10 || (e === null || e === void 0 ? void 0 : e.code) >= 200 && (e === null || e === void 0 ? void 0 : e.code) < 300) throw new Error("Meta dice que falta un permiso para publicar. Revisá la conexión en Ajustes." + (e.message ? ` (${String(e.message).slice(0, 200)})` : ""));
+		if ((e === null || e === void 0 ? void 0 : e.code) === 9 || (e === null || e === void 0 ? void 0 : e.code) === 4 || (e === null || e === void 0 ? void 0 : e.code) === 32) throw new Error("Meta puso un límite por muchas publicaciones. Probá más tarde.");
+		throw new Error("Meta no aceptó la publicación" + (e ? `: ${String((_ref = (_e$error_user_msg = e.error_user_msg) !== null && _e$error_user_msg !== void 0 ? _e$error_user_msg : e.message) !== null && _ref !== void 0 ? _ref : "").slice(0, 250)}` : ". Probá de nuevo en unos minutos."));
+	}
+	var NECESITA = [
+		"pages_show_list",
+		"pages_read_engagement",
+		"pages_manage_posts",
+		"instagram_basic",
+		"instagram_content_publish"
+	];
+	/** Si el permiso alcanza a varias páginas, devuelve la lista para elegir. */
+	function conectar(token, pagina) {
+		var _graph$data, _p$instagram_business, _p$instagram_business2, _p$instagram_business3, _p$instagram_business4;
+		if (!/^[A-Za-z0-9_|.-]{40,1000}$/.test(token)) throw new Error("Ese código no parece completo. Copialo de nuevo.");
+		let vence = 0;
+		try {
+			const d = graph("debug_token?input_token=" + encodeURIComponent(token), token).data, faltan = Array.isArray(d === null || d === void 0 ? void 0 : d.scopes) ? NECESITA.filter((s) => !d.scopes.includes(s)) : [];
+			vence = Number(d === null || d === void 0 ? void 0 : d.expires_at) || 0;
+			if (faltan.length) throw new Error("FALTAN " + faltan.join(", "));
+		} catch (e) {
+			const m = e.message;
+			if (m.startsWith("FALTAN")) throw new Error(`Al código le faltan permisos: ${m.slice(7)}. Generalo de nuevo marcándolos.`);
+		}
+		const l = (_graph$data = graph("me/accounts?limit=50&fields=id,name,access_token,instagram_business_account%7Bid,username%7D", token).data) !== null && _graph$data !== void 0 ? _graph$data : [];
+		if (!l.length) throw new Error("Ese código no tiene ninguna página asignada.");
+		const p = l.length === 1 ? l[0] : l.find((x) => x.id === pagina);
+		if (!p) return { paginas: l.map((x) => {
+			var _x$instagram_business, _x$instagram_business2;
+			return {
+				id: x.id,
+				nombre: x.name,
+				instagram: (_x$instagram_business = (_x$instagram_business2 = x.instagram_business_account) === null || _x$instagram_business2 === void 0 ? void 0 : _x$instagram_business2.username) !== null && _x$instagram_business !== void 0 ? _x$instagram_business : ""
+			};
+		}) };
+		if (!p.access_token) throw new Error("El código no permite publicar en esa página. Asignala con control total.");
+		const m = {
+			pagina: p.id,
+			nombre: p.name,
+			token: p.access_token,
+			ig: (_p$instagram_business = (_p$instagram_business2 = p.instagram_business_account) === null || _p$instagram_business2 === void 0 ? void 0 : _p$instagram_business2.id) !== null && _p$instagram_business !== void 0 ? _p$instagram_business : "",
+			usuario: (_p$instagram_business3 = (_p$instagram_business4 = p.instagram_business_account) === null || _p$instagram_business4 === void 0 ? void 0 : _p$instagram_business4.username) !== null && _p$instagram_business3 !== void 0 ? _p$instagram_business3 : "",
+			vence
+		};
+		props$4().setProperty("meta", JSON.stringify(m));
+		return { listo: redes() };
+	}
+	var desconectar = () => {
+		props$4().deleteProperty("meta");
+	};
+	/** `hecha` dice si esa red ya salió en un intento anterior y `anotar` la deja registrada apenas sale, para no publicar dos veces. */
+	function publicar(p, hecha, anotar) {
+		var _p$texto;
+		const m = guardada();
+		if (!m) throw new Error("Falta conectar Facebook e Instagram en Ajustes.");
+		if (!/^[\w-]{20,60}$/.test(String(p === null || p === void 0 ? void 0 : p.clave))) throw new Error("No se pudo publicar. Probá de nuevo.");
+		const quiere = ["instagram", "facebook"].filter((r) => {
+			var _p$redes;
+			return (_p$redes = p.redes) === null || _p$redes === void 0 ? void 0 : _p$redes.includes(r);
+		});
+		if (!quiere.length) throw new Error("Elegí dónde publicar.");
+		if (quiere.includes("instagram") && !m.ig) throw new Error("La página no tiene un Instagram profesional vinculado.");
+		if (!Array.isArray(p.fotos) || !p.fotos.length || p.fotos.length > 10 || p.fotos.some((f) => typeof f !== "string" || !f.startsWith("/9j/") || f.length > 8e6)) throw new Error("Las imágenes no son válidas.");
+		if (p.historia && p.fotos.length > 1) throw new Error("En la historia va una imagen por vez.");
+		const texto = String((_p$texto = p.texto) !== null && _p$texto !== void 0 ? _p$texto : "").trim();
+		if (texto.length > 2200) throw new Error("El texto es muy largo: Instagram acepta hasta 2.200 letras.");
+		const antes = quiere.map((red) => ({
+			red,
+			link: hecha(red)
+		})), faltan = antes.filter((x) => x.link === null).map((x) => x.red), res = antes.filter((x) => x.link !== null).map((x) => ({
+			red: x.red,
+			link: x.link
+		}));
+		if (!faltan.length) return res;
+		const memoria = CacheService.getScriptCache(), marca = (r) => `pub_${p.clave}_${r}`;
+		const ids = p.fotos.map((f, i) => graph(`${m.pagina}/photos`, m.token, {
+			source: Utilities.newBlob(Utilities.base64Decode(f), "image/jpeg", `auto-${i + 1}.jpg`),
+			published: "false"
+		}).id);
+		let enPagina = false;
+		for (const red of faltan) try {
+			if (memoria.get(marca(red))) throw new Error("El intento anterior quedó a medias. Fijate si ya salió antes de publicar otra vez.");
+			const link = red === "instagram" ? enInstagram(m, ids, texto, p.historia, () => memoria.put(marca(red), "1", 21600)) : enFacebook(m, ids, texto, p.historia, () => {
+				memoria.put(marca(red), "1", 21600);
+				enPagina = true;
+			});
+			anotar(red, link);
+			memoria.remove(marca(red));
+			res.push({
+				red,
+				link
+			});
+		} catch (e) {
+			res.push({
+				red,
+				error: e.message
+			});
+		}
+		if (!enPagina) for (const i of ids) try {
+			graph(i, m.token, void 0, "delete");
+		} catch (_unused2) {}
+		return res;
+	}
+	/** `sale` se llama justo antes del paso que hace pública la publicación. */
+	function enFacebook(m, ids, texto, historia, sale) {
+		sale();
+		if (historia) {
+			graph(`${m.pagina}/photo_stories`, m.token, { photo_id: ids[0] });
+			return `https://www.facebook.com/${m.pagina}`;
+		}
+		return "https://www.facebook.com/" + graph(`${m.pagina}/feed`, m.token, _objectSpread2({ message: texto }, Object.fromEntries(ids.map((x, i) => [`attached_media[${i}]`, JSON.stringify({ media_fbid: x })])))).id;
+	}
+	function enInstagram(m, ids, texto, historia, sale) {
+		const urls = ids.map((i) => {
+			var _graph$images;
+			const g = ((_graph$images = graph(`${i}?fields=images`, m.token).images) !== null && _graph$images !== void 0 ? _graph$images : []).sort((a, b) => b.width - a.width)[0];
+			if (!g) throw new Error("Meta todavía no procesó la imagen. Probá de nuevo.");
+			return g.source;
+		});
+		const crear = (d) => graph(`${m.ig}/media`, m.token, d).id;
+		const lista = (id) => {
+			for (let i = 0; i < 20; i++) {
+				const e = graph(`${id}?fields=status_code`, m.token).status_code;
+				if (e === "FINISHED") return id;
+				if (e === "ERROR" || e === "EXPIRED") break;
+				Utilities.sleep(2e3);
+			}
+			throw new Error("Instagram no pudo procesar la imagen. Probá de nuevo.");
+		};
+		const c = lista(historia ? crear({
+			image_url: urls[0],
+			media_type: "STORIES"
+		}) : urls.length === 1 ? crear({
+			image_url: urls[0],
+			caption: texto
+		}) : crear({
+			media_type: "CAROUSEL",
+			caption: texto,
+			children: urls.map((u) => lista(crear({
+				image_url: u,
+				is_carousel_item: "true"
+			}))).join(",")
+		}));
+		sale();
+		const id = graph(`${m.ig}/media_publish`, m.token, { creation_id: c }).id;
+		try {
+			return String(graph(`${id}?fields=permalink`, m.token).permalink || "https://www.instagram.com/" + m.usuario);
+		} catch (_unused3) {
+			return "https://www.instagram.com/" + m.usuario;
+		}
+	}
 	// src/servidor/reconocer.ts
 	var POR_DIA = 200;
 	var props$3 = () => PropertiesService.getScriptProperties();
@@ -824,6 +1005,22 @@ var Zappy_ = (function(exports) {
 			mirar: String((_o$mirar = o.mirar) !== null && _o$mirar !== void 0 ? _o$mirar : "").slice(0, 200)
 		};
 	}
+	var FORMA_D = {
+		type: "object",
+		additionalProperties: false,
+		required: ["texto"],
+		properties: { texto: texto("La descripción lista para publicar") }
+	};
+	/** Escribe la descripción para las redes con los datos cargados y lo que se ve en las fotos. */
+	function describir(fotos, datos, hoy) {
+		var _o$texto;
+		const o = preguntar$1(fotos, hoy, `Escribís la descripción de autos usados para el Instagram y el Facebook de una agencia de Argentina. En español rioplatense, con voseo, cercano y concreto, sin exagerar. Entre 2 y 4 frases cortas, 350 letras como mucho, un emoji como máximo, sin hashtags.
+Usá los datos cargados y lo que se ve con claridad en las fotos (color, llantas, techo, tapizado, pantalla). No inventes nada: ni equipamiento, ni estado, ni dueños anteriores, ni service, ni garantía, ni consumo. No digas "impecable", "único" ni parecidos si no está en los datos. Si en la foto se ve un daño, no lo escondas con elogios sobre esa parte.
+No repitas marca, modelo, año, kilómetros ni precio, porque ya van aparte. No menciones la patente, personas ni otros autos que aparezcan.`, "Datos cargados del auto:\n" + datos, FORMA_D);
+		const t = String((_o$texto = o.texto) !== null && _o$texto !== void 0 ? _o$texto : "").trim().slice(0, 700);
+		if (!t) throw new Error("No se pudo escribir la descripción. Escribila a mano.");
+		return t;
+	}
 	// src/servidor/actualizar.ts
 	var DE = "https://santiagoarceexequiel-cloud.github.io/programa.js";
 	var props$2 = () => PropertiesService.getScriptProperties();
@@ -905,7 +1102,9 @@ var Zappy_ = (function(exports) {
 			"moneda",
 			"precio",
 			"costo",
-			"ingreso"
+			"ingreso",
+			"detalles",
+			"descripcion"
 		],
 		Ventas: [
 			"id",
@@ -1019,6 +1218,18 @@ var Zappy_ = (function(exports) {
 			"tabla",
 			"valor",
 			"cargado_por"
+		],
+		Publicaciones: [
+			"id",
+			"fecha",
+			"auto",
+			"red",
+			"formato",
+			"link",
+			"texto",
+			"cargado_por",
+			"auto_id",
+			"clave"
 		],
 		Historial: [
 			"cuando",
@@ -1292,6 +1503,12 @@ var Zappy_ = (function(exports) {
 		var _props$getProperty2;
 		return Number((_props$getProperty2 = props().getProperty("creditos")) !== null && _props$getProperty2 !== void 0 ? _props$getProperty2 : 100);
 	};
+	function alDia() {
+		if (props().getProperty("esquema") !== "5") {
+			prepararSolapas(SpreadsheetApp.getActive());
+			props().setProperty("esquema", "5");
+		}
+	}
 	var ACCIONES = {
 		yo: {
 			roles: TODOS,
@@ -1554,7 +1771,8 @@ var Zappy_ = (function(exports) {
 				return _objectSpread2(_objectSpread2({}, ajustes()), {}, {
 					cotizacion: Number((_props$getProperty3 = props().getProperty("cotizacion")) !== null && _props$getProperty3 !== void 0 ? _props$getProperty3 : 0),
 					reconoce: hayClave(),
-					creditos: creditos()
+					creditos: creditos(),
+					redes: redes()
 				});
 			}
 		},
@@ -1585,6 +1803,85 @@ var Zappy_ = (function(exports) {
 		versiones: {
 			roles: OFICINA,
 			f: (_, fotos, opciones) => versiones(fotos, opciones, hoy())
+		},
+		conectarRedes: {
+			roles: ["admin"],
+			escribe: true,
+			f: (c, token, pagina) => {
+				const x = conectar(txt(token, 1e3), pagina);
+				if (x.listo) anotar(c, "Redes conectadas", `${x.listo.facebook}, ${x.listo.instagram || "sin Instagram"}`);
+				return x;
+			}
+		},
+		desconectarRedes: {
+			roles: ["admin"],
+			escribe: true,
+			f: (c) => {
+				desconectar();
+				anotar(c, "Redes desconectadas", "");
+			}
+		},
+		describir: {
+			roles: VENTA,
+			f: ({ t }, aid) => {
+				const a = t.buscar("Autos", aid), fs = a ? fotosDe(t, aid).slice(0, 2).map((f) => f.id) : [];
+				if (!a || !fs.length) throw new Error("Ese auto no tiene fotos.");
+				const b = leerArchivos(fs, t, (x) => x.tipo === "auto" && x.estado === "ok");
+				return describir(Object.values(b), [
+					["Marca y modelo", `${a.marca} ${a.modelo}`],
+					["Año", a.anio],
+					["Kilómetros", a.km],
+					["Color", a.color],
+					["Detalles", a.detalles]
+				].filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`).join("\n"), hoy());
+			}
+		},
+		guardarDescripcion: {
+			roles: VENTA,
+			escribe: true,
+			f: ({ t }, aid, d) => {
+				const a = t.buscar("Autos", aid);
+				if (!a) throw new Error("No existe ese auto.");
+				t.cambiar("Autos", a, { descripcion: txt(d, 1500) });
+			}
+		},
+		publicar: {
+			roles: VENTA,
+			f: (c, aid, p) => {
+				const a = c.t.buscar("Autos", aid);
+				if (!a) throw new Error("No existe ese auto.");
+				return publicar(p, (red) => {
+					var _c$t$todas$find$link, _c$t$todas$find;
+					return (_c$t$todas$find$link = (_c$t$todas$find = c.t.todas("Publicaciones").find((x) => x.clave === p.clave && x.red === red)) === null || _c$t$todas$find === void 0 ? void 0 : _c$t$todas$find.link) !== null && _c$t$todas$find$link !== void 0 ? _c$t$todas$find$link : null;
+				}, (red, link) => {
+					const l = LockService.getScriptLock();
+					if (!l.tryLock(2e4)) throw new Error("Se publicó, pero no quedó anotado en el sistema. No la repitas.");
+					try {
+						alDia();
+						const n = _objectSpread2(_objectSpread2({}, c), {}, { t: new Tablas(SpreadsheetApp.getActive()) });
+						n.t.agregar("Publicaciones", [{
+							id: id(),
+							fecha: hoy(),
+							auto: [
+								a.marca,
+								a.modelo,
+								a.patente
+							].filter(Boolean).join(" "),
+							red,
+							formato: p.historia ? "historia" : "publicacion",
+							link,
+							texto: p.historia ? "" : txt(p.texto, 2200),
+							cargado_por: c.yo.nombre,
+							auto_id: aid,
+							clave: p.clave
+						}]);
+						anotar(n, "Publicado en " + red, `${a.marca} ${a.modelo}`);
+						SpreadsheetApp.flush();
+					} finally {
+						l.releaseLock();
+					}
+				});
+			}
 		},
 		referencias: {
 			roles: VENTA,
@@ -1822,7 +2119,12 @@ var Zappy_ = (function(exports) {
 			f: ({ t, yo }, aid) => {
 				const a = t.buscar("Autos", aid);
 				if (!a) throw new Error("No existe ese auto.");
-				return autoPara(t, a, yo.rol);
+				return _objectSpread2(_objectSpread2({}, autoPara(t, a, yo.rol)), {}, { publicaciones: t.todas("Publicaciones").filter((p) => p.auto_id === aid).reverse().slice(0, 20).map(({ fecha, red, formato, link }) => ({
+					fecha,
+					red,
+					formato,
+					link
+				})) });
 			}
 		},
 		guardarAuto: {
@@ -1838,7 +2140,7 @@ var Zappy_ = (function(exports) {
 				if (anio && (anio < 1950 || anio > +hoy().slice(0, 4) + 1)) throw new Error("Revisá el año del auto.");
 				if (![...EN_STOCK, "retirado"].includes(p.estado)) throw new Error("Revisá el estado.");
 				if (pat && t.todas("Autos").some((x) => x.id !== p.id && x.patente === pat && EN_STOCK.includes(x.estado))) throw new Error("Ya hay un auto en stock con esa patente.");
-				const x = {
+				const x = _objectSpread2({
 					marca: txt(p.marca),
 					modelo: txt(p.modelo),
 					anio,
@@ -1851,7 +2153,17 @@ var Zappy_ = (function(exports) {
 					moneda: p.moneda === "USD" ? "USD" : "ARS",
 					precio: numero(p.precio) || null,
 					costo: numero(p.costo)
-				};
+				}, p.detalles === void 0 ? {} : { detalles: txt(p.detalles, 600) });
+				if (a && [
+					"marca",
+					"modelo",
+					"anio",
+					"color",
+					"detalles"
+				].some((k) => {
+					var _x$k, _a$k;
+					return k in x && String((_x$k = x[k]) !== null && _x$k !== void 0 ? _x$k : "") !== String((_a$k = a[k]) !== null && _a$k !== void 0 ? _a$k : "");
+				})) x.descripcion = "";
 				const aid = (_a$id = a === null || a === void 0 ? void 0 : a.id) !== null && _a$id !== void 0 ? _a$id : id();
 				if (a) t.cambiar("Autos", a, x);
 				else t.agregar("Autos", [_objectSpread2(_objectSpread2({ id: aid }, x), {}, { ingreso: hoy() })]);
@@ -1954,10 +2266,7 @@ var Zappy_ = (function(exports) {
 					candado = void 0;
 					throw new Error("Hay otra persona guardando. Probá de nuevo.");
 				}
-				if (props().getProperty("esquema") !== "4") {
-					prepararSolapas(SpreadsheetApp.getActive());
-					props().setProperty("esquema", "4");
-				}
+				alDia();
 			}
 			const r = ac.f({
 				t,
