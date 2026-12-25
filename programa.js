@@ -1933,6 +1933,49 @@ No repitas marca, modelo, año, kilómetros ni precio, porque ya van aparte. No 
 				t.cambiar("Autos", a, { descripcion: txt(d, 1500) });
 			}
 		},
+		marca: {
+			roles: TODOS,
+			f: () => {
+				var _props$getProperty4;
+				let logo = "";
+				for (let i = 0, x; x = props().getProperty("logo_" + i); i++) logo += x;
+				return _objectSpread2(_objectSpread2({}, JSON.parse((_props$getProperty4 = props().getProperty("marca")) !== null && _props$getProperty4 !== void 0 ? _props$getProperty4 : "{}")), {}, { logo });
+			}
+		},
+		guardarMarca: {
+			roles: ["admin"],
+			escribe: true,
+			f: (c, m) => {
+				const color = (k) => {
+					const v = txt(m === null || m === void 0 ? void 0 : m[k], 7).toLowerCase();
+					if (!/^#[0-9a-f]{6}$/.test(v)) throw new Error("Ese color no es válido.");
+					return v;
+				};
+				props().setProperty("marca", JSON.stringify({
+					principal: color("principal"),
+					oscuro: color("oscuro"),
+					acento: color("acento"),
+					telefono: txt(m.telefono, 20),
+					instagram: txt(m.instagram, 40).replace(/^@/, ""),
+					direccion: txt(m.direccion, 90),
+					horario: txt(m.horario, 120),
+					eslogan: txt(m.eslogan, 80)
+				}));
+				anotar(c, "Marca", "Datos cambiados");
+			}
+		},
+		/** El logo entra en pedazos porque cada propiedad guarda hasta 9 KB. Vacío: vuelve al nombre escrito. */
+		guardarLogo: {
+			roles: ["admin"],
+			escribe: true,
+			f: (c, logo) => {
+				if (logo && (typeof logo !== "string" || logo.length > 48e3 || !/^data:image\/png;base64,iVBORw0KGgo[A-Za-z0-9+/=]+$/.test(logo))) throw new Error("Ese logo no se pudo usar. Probá con otra imagen.");
+				const n = Math.ceil((logo || "").length / 8e3);
+				for (let i = 0; i < n; i++) props().setProperty("logo_" + i, logo.slice(i * 8e3, (i + 1) * 8e3));
+				for (let i = n; props().getProperty("logo_" + i); i++) props().deleteProperty("logo_" + i);
+				anotar(c, "Marca", logo ? "Logo cambiado" : "Logo quitado");
+			}
+		},
 		publicar: {
 			roles: VENTA,
 			f: (c, aid, p) => {
@@ -2133,7 +2176,7 @@ No repitas marca, modelo, año, kilómetros ni precio, porque ya van aparte. No 
 		cuenta: {
 			roles: COBRO,
 			f: ({ t }, vid) => {
-				var _props$getProperty4;
+				var _props$getProperty5;
 				const { vivas, cuotas } = cuentas(t), v = vivas.get(vid);
 				if (!v) throw new Error("No existe esa venta.");
 				return {
@@ -2142,7 +2185,7 @@ No repitas marca, modelo, año, kilómetros ni precio, porque ya van aparte. No 
 					auto: v.auto,
 					moneda: v.moneda,
 					cuotas: v.cuotas,
-					cotizacion: Number((_props$getProperty4 = props().getProperty("cotizacion")) !== null && _props$getProperty4 !== void 0 ? _props$getProperty4 : 0),
+					cotizacion: Number((_props$getProperty5 = props().getProperty("cotizacion")) !== null && _props$getProperty5 !== void 0 ? _props$getProperty5 : 0),
 					pendientes: cuotas.filter((q) => q.venta_id === vid && q.saldo > 0).map(({ id, tipo, numero, vence, saldo }) => ({
 						id,
 						tipo,
