@@ -1522,13 +1522,42 @@ No repitas marca, modelo, año, kilómetros ni precio, porque ya van aparte. No 
 		if (b.length > 8e6 || (b[0] & 255) !== 255 || (b[1] & 255) !== 216) throw new Error("La foto no es válida.");
 		return DriveApp.getFolderById(props().getProperty("carpeta_" + carpeta)).createFile(Utilities.newBlob(b, "image/jpeg", nombre + ".jpg")).getId();
 	}
+	var FORMATO_LOGO = /^image\/(png|jpeg|webp|gif)$/;
+	var NOMBRE_LOGO = /zapp?[iy]|logo/i;
+	/** Imágenes del Drive que por el nombre pueden ser el logo. Las fotos cargadas en el sistema no cuentan. */
+	function logosDelDrive(t) {
+		const nuestros = new Set(t.todas("Archivos").flatMap((a) => [a.id, a.mini])), r = [], otros = [];
+		const l = DriveApp.searchFiles("(title contains 'zappy' or title contains 'zapi' or title contains 'zappi' or title contains 'logo') and (mimeType contains 'image/' or mimeType = 'application/pdf') and trashed = false");
+		for (let n = 0; l.hasNext() && n < 60 && r.length < 12; n++) {
+			const f = l.next();
+			if (nuestros.has(f.getId()) || !NOMBRE_LOGO.test(f.getName())) continue;
+			if (!FORMATO_LOGO.test(f.getMimeType()) || f.getSize() > 8e6) {
+				if (otros.length < 5) otros.push(f.getName());
+				continue;
+			}
+			let vista = "";
+			try {
+				const b = f.getThumbnail();
+				if (b) vista = `data:${b.getContentType()};base64,${Utilities.base64Encode(b.getBytes())}`;
+			} catch (_unused) {}
+			r.push({
+				id: f.getId(),
+				nombre: f.getName(),
+				vista
+			});
+		}
+		return {
+			logos: r,
+			otros
+		};
+	}
 	function leerArchivos(ids, t, puede) {
 		const r = {}, l = t.todas("Archivos");
 		for (const x of ids.slice(0, 20)) {
 			const a = l.find((f) => f.id === x || f.mini && f.mini === x);
 			if (a && puede(a)) try {
 				r[x] = Utilities.base64Encode(DriveApp.getFileById(x).getBlob().getBytes());
-			} catch (_unused) {}
+			} catch (_unused2) {}
 		}
 		return r;
 	}
@@ -1964,6 +1993,21 @@ No repitas marca, modelo, año, kilómetros ni precio, porque ya van aparte. No 
 				anotar(c, "Marca", "Datos cambiados");
 			}
 		},
+		buscarLogo: {
+			roles: ["admin"],
+			f: ({ t }) => logosDelDrive(t)
+		},
+		traerLogo: {
+			roles: ["admin"],
+			f: ({ t }, id) => {
+				const f = DriveApp.getFileById(txt(id, 100));
+				if (!FORMATO_LOGO.test(f.getMimeType()) || !NOMBRE_LOGO.test(f.getName()) || f.getSize() > 8e6 || t.todas("Archivos").some((a) => a.id === id || a.mini === id)) throw new Error("Ese archivo no se puede usar como logo.");
+				return {
+					tipo: f.getMimeType(),
+					b64: Utilities.base64Encode(f.getBlob().getBytes())
+				};
+			}
+		},
 		/** El logo entra en pedazos porque cada propiedad guarda hasta 9 KB. Vacío: vuelve al nombre escrito. */
 		guardarLogo: {
 			roles: ["admin"],
@@ -2337,7 +2381,7 @@ No repitas marca, modelo, año, kilómetros ni precio, porque ya van aparte. No 
 				t.cambiar("Archivos", a, { estado: "borrada" });
 				for (const x of [a.id, a.mini]) try {
 					DriveApp.getFileById(x).setTrashed(true);
-				} catch (_unused2) {}
+				} catch (_unused3) {}
 			}
 		},
 		archivos: {
