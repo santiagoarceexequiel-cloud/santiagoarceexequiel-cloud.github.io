@@ -679,7 +679,7 @@ var Zappy_ = (function(exports) {
 		const r = UrlFetchApp.fetch(API + ruta, _objectSpread2({
 			method: metodo !== null && metodo !== void 0 ? metodo : datos ? "post" : "get",
 			muteHttpExceptions: true,
-			headers: { Authorization: "Bearer " + token }
+			headers: token ? { Authorization: "Bearer " + token } : {}
 		}, datos ? { payload: datos } : {}));
 		let x = null;
 		try {
@@ -704,16 +704,16 @@ var Zappy_ = (function(exports) {
 		var _graph$data, _p$instagram_business, _p$instagram_business2, _p$instagram_business3, _p$instagram_business4;
 		if (!/^[A-Za-z0-9_|.-]{40,1000}$/.test(token)) throw new Error("Ese código no parece completo. Copialo de nuevo.");
 		let vence = 0;
+		const app = appMeta();
 		try {
 			const d = graph("debug_token?input_token=" + encodeURIComponent(token), token).data, faltan = Array.isArray(d === null || d === void 0 ? void 0 : d.scopes) ? NECESITA.filter((s) => !d.scopes.includes(s)) : [];
-			vence = Number(d === null || d === void 0 ? void 0 : d.expires_at) || 0;
 			if (faltan.length) throw new Error("FALTAN " + faltan.join(", "));
 		} catch (e) {
 			const m = e.message;
-			if (m.startsWith("FALTAN")) throw new Error(`Al código le faltan permisos: ${m.slice(7)}. Generalo de nuevo marcándolos.`);
+			if (m.startsWith("FALTAN")) throw new Error(`Faltan permisos: ${m.slice(7)}. Conectá de nuevo y aceptá todos.`);
 		}
 		const l = (_graph$data = graph("me/accounts?limit=50&fields=id,name,access_token,instagram_business_account%7Bid,username%7D", token).data) !== null && _graph$data !== void 0 ? _graph$data : [];
-		if (!l.length) throw new Error("Ese código no tiene ninguna página asignada.");
+		if (!l.length) throw new Error("Meta no mostró ninguna página. Conectá de nuevo y marcá la página y el Instagram de la agencia.");
 		const p = l.length === 1 ? l[0] : l.find((x) => x.id === pagina);
 		if (!p) return { paginas: l.map((x) => {
 			var _x$instagram_business, _x$instagram_business2;
@@ -724,6 +724,10 @@ var Zappy_ = (function(exports) {
 			};
 		}) };
 		if (!p.access_token) throw new Error("El código no permite publicar en esa página. Asignala con control total.");
+		try {
+			var _graph$data2;
+			vence = Number((_graph$data2 = graph("debug_token?input_token=" + encodeURIComponent(p.access_token), app ? app.id + "|" + app.secreto : token).data) === null || _graph$data2 === void 0 ? void 0 : _graph$data2.expires_at) || 0;
+		} catch (_unused2) {}
 		const m = {
 			pagina: p.id,
 			nombre: p.name,
@@ -734,6 +738,72 @@ var Zappy_ = (function(exports) {
 		};
 		props$4().setProperty("meta", JSON.stringify(m));
 		return { listo: redes() };
+	}
+	var appMeta = () => {
+		var _props$getProperty2;
+		return JSON.parse((_props$getProperty2 = props$4().getProperty("meta_app")) !== null && _props$getProperty2 !== void 0 ? _props$getProperty2 : "null");
+	};
+	var appLista = () => !!appMeta();
+	function guardarApp(id, secreto) {
+		if (!/^\d{8,25}$/.test(id)) throw new Error("El identificador de la app son solo números.");
+		if (!/^[a-f0-9]{32}$/i.test(secreto)) throw new Error("La clave secreta no parece completa. Copiala de nuevo.");
+		try {
+			graph("oauth/access_token", "", {
+				client_id: id,
+				client_secret: secreto,
+				grant_type: "client_credentials"
+			});
+		} catch (_unused3) {
+			throw new Error("Meta no reconoció esos datos. Revisá el identificador y la clave secreta.");
+		}
+		props$4().setProperty("meta_app", JSON.stringify({
+			id,
+			secreto
+		}));
+	}
+	/** Dirección de Facebook a la que hay que ir. El `state` prueba a la vuelta que el pedido salió de acá. */
+	function irAFacebook(quien, vuelta) {
+		const app = appMeta();
+		if (!app) throw new Error("Primero cargá los datos de la app de Meta.");
+		if (!/^https:\/\/[\w.-]+\/[\w./-]*$/.test(vuelta) && !/^http:\/\/(localhost|127\.0\.0\.1):\d+\/[\w./-]*$/.test(vuelta)) throw new Error("Abrí la app instalada para conectar.");
+		const state = Utilities.getUuid();
+		CacheService.getScriptCache().put("meta_ida_" + state, JSON.stringify({
+			quien,
+			vuelta
+		}), 900);
+		return "https://www.facebook.com/v26.0/dialog/oauth?" + Object.entries({
+			client_id: app.id,
+			redirect_uri: vuelta,
+			state,
+			response_type: "code",
+			scope: [...NECESITA, "business_management"].join(",")
+		}).map(([k, v]) => k + "=" + encodeURIComponent(v)).join("&");
+	}
+	function volverDeFacebook(quien, code, state) {
+		var _c$get;
+		const c = CacheService.getScriptCache(), k = "meta_ida_" + state, ida = /^[\w-]{20,60}$/.test(state) ? JSON.parse((_c$get = c.get(k)) !== null && _c$get !== void 0 ? _c$get : "null") : null, app = appMeta();
+		if (!ida || ida.quien !== quien || !app) throw new Error("El ingreso a Facebook venció. Tocá Conectar con Facebook de nuevo.");
+		c.remove(k);
+		const base = {
+			client_id: app.id,
+			client_secret: app.secreto
+		};
+		const corto = graph("oauth/access_token", "", _objectSpread2(_objectSpread2({}, base), {}, {
+			redirect_uri: ida.vuelta,
+			code
+		})).access_token, largo = graph("oauth/access_token", "", _objectSpread2(_objectSpread2({}, base), {}, {
+			grant_type: "fb_exchange_token",
+			fb_exchange_token: corto
+		})).access_token, x = conectar(largo);
+		if (x.paginas) c.put("meta_elige_" + quien, largo, 900);
+		return x;
+	}
+	function elegirPagina(quien, pagina) {
+		const c = CacheService.getScriptCache(), t = c.get("meta_elige_" + quien);
+		if (!t) throw new Error("El ingreso a Facebook venció. Tocá Conectar con Facebook de nuevo.");
+		const x = conectar(t, pagina);
+		if (x.listo) c.remove("meta_elige_" + quien);
+		return x;
 	}
 	var desconectar = () => {
 		props$4().deleteProperty("meta");
@@ -788,7 +858,7 @@ var Zappy_ = (function(exports) {
 		}
 		if (!enPagina) for (const i of ids) try {
 			graph(i, m.token, void 0, "delete");
-		} catch (_unused2) {}
+		} catch (_unused4) {}
 		return res;
 	}
 	/** `sale` se llama justo antes del paso que hace pública la publicación. */
@@ -835,7 +905,7 @@ var Zappy_ = (function(exports) {
 		const id = graph(`${m.ig}/media_publish`, m.token, { creation_id: c }).id;
 		try {
 			return String(graph(`${id}?fields=permalink`, m.token).permalink || "https://www.instagram.com/" + m.usuario);
-		} catch (_unused3) {
+		} catch (_unused5) {
 			return "https://www.instagram.com/" + m.usuario;
 		}
 	}
@@ -1503,6 +1573,10 @@ No repitas marca, modelo, año, kilómetros ni precio, porque ya van aparte. No 
 		var _props$getProperty2;
 		return Number((_props$getProperty2 = props().getProperty("creditos")) !== null && _props$getProperty2 !== void 0 ? _props$getProperty2 : 100);
 	};
+	function conectadas(c, x) {
+		if (x.listo) anotar(c, "Redes conectadas", `${x.listo.facebook}, ${x.listo.instagram || "sin Instagram"}`);
+		return x;
+	}
 	function alDia() {
 		if (props().getProperty("esquema") !== "5") {
 			prepararSolapas(SpreadsheetApp.getActive());
@@ -1772,7 +1846,8 @@ No repitas marca, modelo, año, kilómetros ni precio, porque ya van aparte. No 
 					cotizacion: Number((_props$getProperty3 = props().getProperty("cotizacion")) !== null && _props$getProperty3 !== void 0 ? _props$getProperty3 : 0),
 					reconoce: hayClave(),
 					creditos: creditos(),
-					redes: redes()
+					redes: redes(),
+					appMeta: appLista()
 				});
 			}
 		},
@@ -1804,14 +1879,27 @@ No repitas marca, modelo, año, kilómetros ni precio, porque ya van aparte. No 
 			roles: OFICINA,
 			f: (_, fotos, opciones) => versiones(fotos, opciones, hoy())
 		},
-		conectarRedes: {
+		appMeta: {
 			roles: ["admin"],
 			escribe: true,
-			f: (c, token, pagina) => {
-				const x = conectar(txt(token, 1e3), pagina);
-				if (x.listo) anotar(c, "Redes conectadas", `${x.listo.facebook}, ${x.listo.instagram || "sin Instagram"}`);
-				return x;
+			f: (c, app, secreto) => {
+				guardarApp(txt(app, 40), txt(secreto, 80));
+				anotar(c, "App de Meta", "Datos guardados");
 			}
+		},
+		irAFacebook: {
+			roles: ["admin"],
+			f: ({ yo }, vuelta) => irAFacebook(yo.usuario, txt(vuelta, 300))
+		},
+		volverDeFacebook: {
+			roles: ["admin"],
+			escribe: true,
+			f: (c, code, state) => conectadas(c, volverDeFacebook(c.yo.usuario, txt(code, 2e3), txt(state, 80)))
+		},
+		elegirPagina: {
+			roles: ["admin"],
+			escribe: true,
+			f: (c, pagina) => conectadas(c, elegirPagina(c.yo.usuario, txt(pagina, 40)))
 		},
 		desconectarRedes: {
 			roles: ["admin"],
