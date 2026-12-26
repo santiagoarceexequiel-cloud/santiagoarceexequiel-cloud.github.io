@@ -417,8 +417,8 @@ var Zappy_ = (function(exports) {
 		"trabado",
 		"listo"
 	];
-	var txt$1 = (x, n = 120) => String(x !== null && x !== void 0 ? x : "").trim().slice(0, n);
-	var digitos = (x) => txt$1(x).replace(/\D/g, "");
+	var txt$2 = (x, n = 120) => String(x !== null && x !== void 0 ? x : "").trim().slice(0, n);
+	var digitos = (x) => txt$2(x).replace(/\D/g, "");
 	var esFecha = (f) => /^\d{4}-\d\d-\d\d$/.test(String(f)) && !isNaN(Date.parse(String(f)));
 	var sumarDias$1 = (f, n) => new Date(Date.parse(f) + n * 864e5).toISOString().slice(0, 10);
 	function vender(t, p, aj, quien, hoy, id) {
@@ -448,8 +448,8 @@ var Zappy_ = (function(exports) {
 		if (capital && !(typeof p.tasa === "number" && p.tasa >= 0 && p.tasa <= 100)) throw new Error("Falta el interés mensual.");
 		const plan = capital ? calcularPlan(capital, p.tasa, p.cuotas, m === "USD" ? aj.redondeo_usd : aj.redondeo_ars, p.primera) : [], intereses = plan.reduce((s, q) => s + q.interes, 0), total = precio + intereses;
 		if (total !== p.total) throw new Error("Cambiaron los ajustes mientras cotizabas. Recargá la página para ver la cuota nueva.");
-		const pat = u ? txt$1(u.patente).toUpperCase().replace(/[^A-Z0-9]/g, "") : "";
-		if (u && !txt$1(u.marca)) throw new Error("Falta la marca del usado.");
+		const pat = u ? txt$2(u.patente).toUpperCase().replace(/[^A-Z0-9]/g, "") : "";
+		if (u && !txt$2(u.marca)) throw new Error("Falta la marca del usado.");
 		if (pat && !/^.{6,7}$/.test(pat)) throw new Error("Revisá la patente del usado.");
 		if (pat && t.todas("Autos").some((x) => x.patente === pat && [
 			"en_preparacion",
@@ -460,13 +460,13 @@ var Zappy_ = (function(exports) {
 		if (dni && !/^\d{6,9}$/.test(dni)) throw new Error("Revisá el DNI del cliente.");
 		let c = ((_p$cliente2 = p.cliente) === null || _p$cliente2 === void 0 ? void 0 : _p$cliente2.id) ? t.buscar("Clientes", p.cliente.id) : dni ? t.todas("Clientes").find((x) => x.dni === dni) : void 0;
 		if (((_p$cliente3 = p.cliente) === null || _p$cliente3 === void 0 ? void 0 : _p$cliente3.id) && !c) throw new Error("No existe ese cliente.");
-		if (!c && !txt$1((_p$cliente4 = p.cliente) === null || _p$cliente4 === void 0 ? void 0 : _p$cliente4.nombre)) throw new Error("Falta el nombre del cliente.");
+		if (!c && !txt$2((_p$cliente4 = p.cliente) === null || _p$cliente4 === void 0 ? void 0 : _p$cliente4.nombre)) throw new Error("Falta el nombre del cliente.");
 		if (!c) {
 			c = {
 				id: id(),
-				nombre: txt$1(p.cliente.nombre),
+				nombre: txt$2(p.cliente.nombre),
 				dni,
-				telefono: txt$1(p.cliente.telefono),
+				telefono: txt$2(p.cliente.telefono),
 				carpeta: "",
 				creado: hoy
 			};
@@ -486,8 +486,8 @@ var Zappy_ = (function(exports) {
 			pid = id();
 			t.agregar("Autos", [{
 				id: pid,
-				marca: txt$1(u.marca),
-				modelo: txt$1(u.modelo),
+				marca: txt$2(u.marca),
+				modelo: txt$2(u.modelo),
 				anio: Number(u.anio) || null,
 				km: Number(u.km) || null,
 				patente: pat,
@@ -557,9 +557,9 @@ var Zappy_ = (function(exports) {
 			tasa: capital ? p.tasa : 0,
 			intereses,
 			permuta_auto_id: pid,
-			garante: txt$1(g === null || g === void 0 ? void 0 : g.nombre),
+			garante: txt$2(g === null || g === void 0 ? void 0 : g.nombre),
 			garante_dni: digitos(g === null || g === void 0 ? void 0 : g.dni),
-			garante_tel: txt$1(g === null || g === void 0 ? void 0 : g.telefono)
+			garante_tel: txt$2(g === null || g === void 0 ? void 0 : g.telefono)
 		}]);
 		t.cambiar("Autos", a, { estado: "vendido" });
 		return v;
@@ -594,11 +594,11 @@ var Zappy_ = (function(exports) {
 		if (!r || !v || v.anulada) throw new Error("No existe ese trámite.");
 		if (!ESTADOS.includes(x.estado)) throw new Error("Revisá el estado.");
 		if (r.requerido && v.entregado) throw new Error("El auto ya se entregó: ese trámite queda como listo.");
-		if (x.estado === "trabado" && !txt$1(x.nota)) throw new Error("Falta qué lo traba.");
+		if (x.estado === "trabado" && !txt$2(x.nota)) throw new Error("Falta qué lo traba.");
 		t.cambiar("Tramites", r, {
 			estado: x.estado,
-			nota: x.estado === "trabado" ? txt$1(x.nota, 300) : "",
-			responsable: txt$1(x.responsable)
+			nota: x.estado === "trabado" ? txt$2(x.nota, 300) : "",
+			responsable: txt$2(x.responsable)
 		});
 		return r;
 	}
@@ -629,11 +629,11 @@ var Zappy_ = (function(exports) {
 	function agregarTramite(t, vid, tipo, vence, id) {
 		const v = t.buscar("Ventas", vid);
 		if (!v || v.anulada) throw new Error("No existe esa venta.");
-		if (!txt$1(tipo) || !esFecha(vence)) throw new Error("Falta qué trámite es o para cuándo.");
+		if (!txt$2(tipo) || !esFecha(vence)) throw new Error("Falta qué trámite es o para cuándo.");
 		t.agregar("Tramites", [{
 			id: id(),
 			auto: v.auto,
-			tipo: txt$1(tipo),
+			tipo: txt$2(tipo),
 			requerido: "",
 			vence,
 			estado: "pendiente",
@@ -1091,6 +1091,133 @@ No repitas marca, modelo, año, kilómetros ni precio, porque ya van aparte. No 
 		if (!t) throw new Error("No se pudo escribir la descripción. Escribila a mano.");
 		return t;
 	}
+	// src/lib/consultas.ts
+	var ORIGENES = [
+		"WhatsApp",
+		"Instagram",
+		"Facebook",
+		"En la agencia",
+		"Recomendación",
+		"Otro"
+	];
+	var MOTIVOS = [
+		"No contesta",
+		"Compró en otro lado",
+		"No llega con la plata",
+		"Solo averiguaba",
+		"Otro"
+	];
+	// \0@oxc-project+runtime@0.163.0/helpers/esm/objectWithoutPropertiesLoose.js
+	function _objectWithoutPropertiesLoose(r, e) {
+		if (null == r) return {};
+		var t = {};
+		for (var n in r) if ({}.hasOwnProperty.call(r, n)) {
+			if (-1 !== e.indexOf(n)) continue;
+			t[n] = r[n];
+		}
+		return t;
+	}
+	// \0@oxc-project+runtime@0.163.0/helpers/esm/objectWithoutProperties.js
+	function _objectWithoutProperties(e, t) {
+		if (null == e) return {};
+		var o, r, i = _objectWithoutPropertiesLoose(e, t);
+		if (Object.getOwnPropertySymbols) {
+			var n = Object.getOwnPropertySymbols(e);
+			for (r = 0; r < n.length; r++) o = n[r], -1 === t.indexOf(o) && {}.propertyIsEnumerable.call(e, o) && (i[o] = e[o]);
+		}
+		return i;
+	}
+	// src/servidor/consultas.ts
+	var _excluded$1 = ["_fila"];
+	var txt$1 = (x, n = 200) => String(x !== null && x !== void 0 ? x : "").trim().slice(0, n);
+	var cifras = (s) => s.replace(/\D/g, "").slice(-8);
+	var EN_VENTA$1 = [
+		"disponible",
+		"reservado",
+		"en_preparacion"
+	];
+	var dia = (x, hoy) => {
+		const f = txt$1(x, 10);
+		if (!/^\d{4}-\d\d-\d\d$/.test(f) || isNaN(Date.parse(f)) || f < hoy || f > `${+hoy.slice(0, 4) + 2}`) throw new Error("Revisá cuándo volver a escribirle.");
+		return f;
+	};
+	var nota = (hoy, quien, t, antes = "") => (t ? `${hoy.split("-").reverse().slice(0, 2).join("/")} ${quien}: ${t}${antes ? "\n" + antes : ""}` : antes).slice(0, 4e3);
+	var abierta = (t, id) => {
+		const c = t.buscar("Consultas", id);
+		if (!c) throw new Error("No existe esa consulta.");
+		if (c.estado !== "abierta") throw new Error("Esa consulta ya se cerró.");
+		return c;
+	};
+	var consultas = (t, ver) => {
+		const autos = new Map(t.todas("Autos").map((a) => [a.id, a])), l = t.todas("Consultas").filter((c) => ver === "cerradas" === (c.estado !== "abierta"));
+		l.sort((a, b) => ver === "cerradas" ? a.cerrado < b.cerrado ? 1 : -1 : a.proximo < b.proximo ? -1 : 1);
+		return l.slice(0, 300).map((_ref) => {
+			var _autos$get;
+			let { _fila } = _ref, c = _objectWithoutProperties(_ref, _excluded$1);
+			return _objectSpread2(_objectSpread2({}, c), {}, { en_venta: EN_VENTA$1.includes((_autos$get = autos.get(c.auto_id)) === null || _autos$get === void 0 ? void 0 : _autos$get.estado) });
+		});
+	};
+	function nuevaConsulta(t, p, quien, hoy) {
+		var _a$id;
+		const clave = txt$1(p === null || p === void 0 ? void 0 : p.clave, 60);
+		if (!/^[\w-]{20,60}$/.test(clave)) throw new Error("Probá de nuevo.");
+		if (t.buscar("Consultas", clave)) return clave;
+		const nombre = txt$1(p.nombre, 80), telefono = txt$1(p.telefono, 40).replace(/^\+(?=54)/, "").replace(/^\+/, "00"), a = p.auto_id ? t.buscar("Autos", txt$1(p.auto_id)) : void 0, busca = txt$1(p.busca);
+		if (!nombre) throw new Error("Falta el nombre.");
+		if (telefono && cifras(telefono).length < 8) throw new Error("Revisá el teléfono: le faltan números.");
+		if (p.auto_id && !a) throw new Error("No existe ese auto.");
+		if (!a && !busca) throw new Error("Elegí un auto o escribí qué busca.");
+		const ya = telefono && t.todas("Consultas").find((c) => c.estado === "abierta" && cifras(c.telefono) === cifras(telefono) && (a ? c.auto_id === a.id : !c.auto_id));
+		if (ya) throw new Error(`Ese teléfono ya tiene una consulta abierta, a nombre de ${ya.nombre}.`);
+		t.agregar("Consultas", [{
+			id: clave,
+			creado: hoy,
+			nombre,
+			telefono,
+			auto_id: (_a$id = a === null || a === void 0 ? void 0 : a.id) !== null && _a$id !== void 0 ? _a$id : "",
+			auto: a ? [
+				a.marca,
+				a.modelo,
+				a.anio
+			].filter(Boolean).join(" ") : "",
+			busca,
+			hasta: numero(p.hasta) || null,
+			moneda: p.moneda === "USD" ? "USD" : "ARS",
+			origen: ORIGENES.includes(p.origen) ? p.origen : "Otro",
+			notas: nota(hoy, quien, txt$1(p.nota, 500)),
+			estado: "abierta",
+			proximo: dia(p.proximo, hoy),
+			cargada_por: quien
+		}]);
+		return clave;
+	}
+	function seguirConsulta(t, id, que, proximo, quien, hoy) {
+		const c = abierta(t, id);
+		t.cambiar("Consultas", c, {
+			proximo: dia(proximo, hoy),
+			notas: nota(hoy, quien, txt$1(que, 500), c.notas)
+		});
+	}
+	function cerrarConsulta(t, id, compro, motivo, hoy) {
+		const c = abierta(t, id);
+		if (!compro && !MOTIVOS.includes(motivo)) throw new Error("Elegí por qué no sigue.");
+		t.cambiar("Consultas", c, {
+			estado: compro ? "compro" : "perdida",
+			motivo: compro ? "" : motivo,
+			cerrado: hoy
+		});
+		return c;
+	}
+	function reabrirConsulta(t, id, hoy) {
+		const c = t.buscar("Consultas", id);
+		if (!c || c.estado === "abierta") throw new Error("Esa consulta ya está abierta.");
+		t.cambiar("Consultas", c, {
+			estado: "abierta",
+			motivo: "",
+			cerrado: "",
+			proximo: hoy
+		});
+	}
 	// src/servidor/actualizar.ts
 	var DE = "https://santiagoarceexequiel-cloud.github.io/programa.js";
 	var props$2 = () => PropertiesService.getScriptProperties();
@@ -1142,7 +1269,8 @@ No repitas marca, modelo, año, kilómetros ni precio, porque ya van aparte. No 
 		"intereses",
 		"interes",
 		"tabla",
-		"valor"
+		"valor",
+		"hasta"
 	]);
 	var formato = (c) => !NUM.has(c) ? "@" : [
 		"tasa",
@@ -1301,6 +1429,24 @@ No repitas marca, modelo, año, kilómetros ni precio, porque ya van aparte. No 
 			"auto_id",
 			"clave"
 		],
+		Consultas: [
+			"id",
+			"creado",
+			"nombre",
+			"telefono",
+			"auto_id",
+			"auto",
+			"busca",
+			"hasta",
+			"moneda",
+			"origen",
+			"notas",
+			"estado",
+			"proximo",
+			"motivo",
+			"cerrado",
+			"cargada_por"
+		],
 		Historial: [
 			"cuando",
 			"quien",
@@ -1446,26 +1592,6 @@ No repitas marca, modelo, año, kilómetros ni precio, porque ya van aparte. No 
 	var salir = (token) => {
 		props$1().deleteProperty("ses_" + huella(String(token)));
 	};
-	// \0@oxc-project+runtime@0.163.0/helpers/esm/objectWithoutPropertiesLoose.js
-	function _objectWithoutPropertiesLoose(r, e) {
-		if (null == r) return {};
-		var t = {};
-		for (var n in r) if ({}.hasOwnProperty.call(r, n)) {
-			if (-1 !== e.indexOf(n)) continue;
-			t[n] = r[n];
-		}
-		return t;
-	}
-	// \0@oxc-project+runtime@0.163.0/helpers/esm/objectWithoutProperties.js
-	function _objectWithoutProperties(e, t) {
-		if (null == e) return {};
-		var o, r, i = _objectWithoutPropertiesLoose(e, t);
-		if (Object.getOwnPropertySymbols) {
-			var n = Object.getOwnPropertySymbols(e);
-			for (r = 0; r < n.length; r++) o = n[r], -1 === t.indexOf(o) && {}.propertyIsEnumerable.call(e, o) && (i[o] = e[o]);
-		}
-		return i;
-	}
 	// src/servidor/principal.ts
 	var _excluded = [
 		"_fila",
@@ -1607,9 +1733,9 @@ No repitas marca, modelo, año, kilómetros ni precio, porque ya van aparte. No 
 		return x;
 	}
 	function alDia() {
-		if (props().getProperty("esquema") !== "5") {
+		if (props().getProperty("esquema") !== "6") {
 			prepararSolapas(SpreadsheetApp.getActive());
-			props().setProperty("esquema", "5");
+			props().setProperty("esquema", "6");
 		}
 	}
 	var ACCIONES = {
@@ -2169,6 +2295,33 @@ No repitas marca, modelo, año, kilómetros ni precio, porque ya van aparte. No 
 			f: (c, vid, q) => {
 				anotar(c, "Auto entregado", `${entregar(c.t, vid, txt(q), hoy()).auto} a ${txt(q)}`);
 			}
+		},
+		consultas: {
+			roles: VENTA,
+			f: ({ t }, ver) => consultas(t, ver)
+		},
+		nuevaConsulta: {
+			roles: VENTA,
+			escribe: true,
+			f: (c, p) => nuevaConsulta(c.t, p, c.yo.nombre, hoy())
+		},
+		seguirConsulta: {
+			roles: VENTA,
+			escribe: true,
+			f: (c, x, que, proximo) => seguirConsulta(c.t, x, que, proximo, c.yo.nombre, hoy())
+		},
+		cerrarConsulta: {
+			roles: VENTA,
+			escribe: true,
+			f: (c, x, compro, motivo) => {
+				const r = cerrarConsulta(c.t, x, compro === true, txt(motivo), hoy());
+				anotar(c, "Consulta cerrada", `${r.nombre}: ${r.motivo || "compró"}`);
+			}
+		},
+		reabrirConsulta: {
+			roles: VENTA,
+			escribe: true,
+			f: ({ t }, x) => reabrirConsulta(t, x, hoy())
 		},
 		cobranzas: {
 			roles: COBRO,
