@@ -1137,7 +1137,7 @@ No repitas marca, modelo, año, kilómetros ni precio, porque ya van aparte. No 
 		"reservado",
 		"en_preparacion"
 	];
-	var dia = (x, hoy) => {
+	var dia$1 = (x, hoy) => {
 		const f = txt$3(x, 10);
 		if (!/^\d{4}-\d\d-\d\d$/.test(f) || isNaN(Date.parse(f)) || f < hoy || f > `${+hoy.slice(0, 4) + 2}`) throw new Error("Revisá cuándo volver a escribirle.");
 		return f;
@@ -1187,7 +1187,7 @@ No repitas marca, modelo, año, kilómetros ni precio, porque ya van aparte. No 
 			origen: ORIGENES.includes(p.origen) ? p.origen : "Otro",
 			notas: nota(hoy, quien, txt$3(p.nota, 500)),
 			estado: "abierta",
-			proximo: dia(p.proximo, hoy),
+			proximo: dia$1(p.proximo, hoy),
 			cargada_por: quien
 		}]);
 		return clave;
@@ -1195,7 +1195,7 @@ No repitas marca, modelo, año, kilómetros ni precio, porque ya van aparte. No 
 	function seguirConsulta(t, id, que, proximo, quien, hoy) {
 		const c = abierta(t, id);
 		t.cambiar("Consultas", c, {
-			proximo: dia(proximo, hoy),
+			proximo: dia$1(proximo, hoy),
 			notas: nota(hoy, quien, txt$3(que, 500), c.notas)
 		});
 	}
@@ -1362,6 +1362,76 @@ No repitas marca, modelo, año, kilómetros ni precio, porque ya van aparte. No 
 			if (a.origen === "consignacion") r.stock[c.moneda] += c.suma;
 			else if (c.puesto === null) r.sinCosto++;
 			else r.stock[c.moneda] += c.puesto;
+		}
+		return r;
+	}
+	// src/servidor/dia.ts
+	var mas = (f, n) => new Date(Date.parse(f) + n * 864e5).toISOString().slice(0, 10);
+	var MAX = 30;
+	function dia(t, H, cobra, vende) {
+		const r = {}, pronto = mas(H, 3);
+		if (cobra) {
+			const { vivas, cuotas } = cuentas(t), cli = new Map(t.todas("Clientes").map((c) => [c.id, c])), por = /* @__PURE__ */ new Map(), total = [0, 0];
+			const debe = cuotas.filter((q) => q.saldo > 0).sort((a, b) => a.vence < b.vence ? -1 : a.vence > b.vence ? 1 : 0), fila = (q) => {
+				var _cli$get$telefono, _cli$get;
+				const v = vivas.get(q.venta_id);
+				return {
+					venta: v.id,
+					cliente: v.cliente,
+					cliente_id: v.cliente_id,
+					telefono: (_cli$get$telefono = (_cli$get = cli.get(v.cliente_id)) === null || _cli$get === void 0 ? void 0 : _cli$get.telefono) !== null && _cli$get$telefono !== void 0 ? _cli$get$telefono : "",
+					auto: v.auto,
+					que: nombreCuota(q, v.cuotas),
+					vence: q.vence,
+					saldo: q.saldo,
+					moneda: v.moneda
+				};
+			};
+			for (const q of debe) if (q.vence < H) {
+				total[q.moneda === "USD" ? 1 : 0] += q.saldo;
+				const x = por.get(q.venta_id);
+				if (x) {
+					x.cuantas++;
+					x.saldo = Math.round((x.saldo + q.saldo) * 100) / 100;
+				} else por.set(q.venta_id, _objectSpread2(_objectSpread2({}, fila(q)), {}, {
+					cuantas: 1,
+					dias: Math.round((Date.parse(H) - Date.parse(q.vence)) / 864e5)
+				}));
+			}
+			r.atrasos = {
+				lista: [...por.values()].slice(0, MAX),
+				hay: por.size,
+				total
+			};
+			r.vencen = debe.filter((q) => q.vence >= H && q.vence <= pronto).map((q) => _objectSpread2({ id: q.id }, fila(q)));
+			const cob = new Set(t.todas("Cobros").map((c) => c.id));
+			r.cheques = t.todas("Cheques").filter((c) => cob.has(c.cobro_id) && c.estado === "en_cartera" && c.fecha_cobro <= H).map(({ id, banco, nro, cliente, importe, moneda, fecha_cobro }) => ({
+				id,
+				banco,
+				nro,
+				cliente,
+				importe,
+				moneda,
+				fecha_cobro
+			}));
+		}
+		if (vende) {
+			const l = tramites(t);
+			r.listos = l.filter((v) => !v.entregado && !v.falta.length).map(({ id, auto, cliente }) => ({
+				id,
+				auto,
+				cliente
+			}));
+			r.tramites = l.flatMap((v) => v.tramites.filter((x) => x.estado !== "listo" && (x.vence <= pronto || x.estado === "trabado")).map((x) => ({
+				id: x.id,
+				auto: v.auto,
+				cliente: v.cliente,
+				tipo: x.tipo,
+				vence: x.vence,
+				trabado: x.estado === "trabado",
+				nota: x.nota
+			}))).sort((a, b) => a.vence < b.vence ? -1 : 1).slice(0, MAX);
+			r.consultas = consultas(t, "abiertas").filter((c) => c.proximo <= H).slice(0, MAX);
 		}
 		return r;
 	}
@@ -2646,6 +2716,10 @@ No repitas marca, modelo, año, kilómetros ni precio, porque ya van aparte. No 
 		ganancias: {
 			roles: ["admin"],
 			f: ({ t }, cual) => mes(t, String(cual), dolar())
+		},
+		dia: {
+			roles: [...VENTA, "cobrador"],
+			f: ({ t, yo }) => dia(t, hoy(), COBRO.includes(yo.rol), VENTA.includes(yo.rol))
 		},
 		cobranzas: {
 			roles: COBRO,
