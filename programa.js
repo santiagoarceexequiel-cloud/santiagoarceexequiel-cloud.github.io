@@ -1391,7 +1391,7 @@ No repitas marca, modelo, año, kilómetros ni precio, porque ya van aparte. No 
 	});
 	var red = (n) => Math.round(n * 100) / 100;
 	var M = (x) => x === "USD" ? "USD" : "ARS";
-	var CLAVE = /^[0-9a-f-]{36}$/;
+	var CLAVE$1 = /^[0-9a-f-]{36}$/;
 	var dia$1 = (f, hoy) => {
 		const d = txt$2(f, 10);
 		if (!/^\d{4}-\d\d-\d\d$/.test(d) || isNaN(Date.parse(d)) || d > hoy) throw new Error("Revisá la fecha.");
@@ -1489,7 +1489,7 @@ No repitas marca, modelo, año, kilómetros ni precio, porque ya van aparte. No 
 	};
 	function moverCaja(t, p, quien, hoy) {
 		const id = txt$2(p === null || p === void 0 ? void 0 : p.clave, 60);
-		if (!CLAVE.test(id)) throw new Error("No se pudo guardar. Recargá la página.");
+		if (!CLAVE$1.test(id)) throw new Error("No se pudo guardar. Recargá la página.");
 		if (t.buscar("Caja", id)) return null;
 		const tipo = p.tipo === "sale" ? "sale" : "entra", fecha = dia$1(p.fecha, hoy);
 		if (!(tipo === "sale" ? SALE : ENTRA).includes(p.que)) throw new Error("Elegí de qué es.");
@@ -1521,7 +1521,7 @@ No repitas marca, modelo, año, kilómetros ni precio, porque ya van aparte. No 
 	}
 	function cerrarCaja(t, p, quien, hoy, id) {
 		const clave = txt$2(p === null || p === void 0 ? void 0 : p.clave, 60);
-		if (!CLAVE.test(clave)) throw new Error("No se pudo guardar. Recargá la página.");
+		if (!CLAVE$1.test(clave)) throw new Error("No se pudo guardar. Recargá la página.");
 		if (t.buscar("Caja", clave)) return null;
 		const fecha = dia$1(p.fecha, hoy), n = (x) => {
 			if (!Number.isSafeInteger(x) || x < 0) throw new Error("Poné cuánto contaste.");
@@ -1552,6 +1552,68 @@ No repitas marca, modelo, año, kilómetros ni precio, porque ya van aparte. No 
 			contado,
 			esperado
 		};
+	}
+	// src/servidor/catalogo.ts
+	var CLAVE = "catalogo";
+	var guarda = () => CacheService.getScriptCache();
+	var olvidarCatalogo = () => guarda().remove(CLAVE);
+	function catalogo(t, enVenta, marca, dolar) {
+		var _fotos$get;
+		const g = guarda().get(CLAVE);
+		if (g) return JSON.parse(g);
+		const fotos = /* @__PURE__ */ new Map();
+		for (const f of t.todas("Archivos")) if (f.tipo === "auto" && f.estado === "ok") fotos.set(f.ref, [...(_fotos$get = fotos.get(f.ref)) !== null && _fotos$get !== void 0 ? _fotos$get : [], f]);
+		const revisados = new Set(t.todas("Publicaciones").map((p) => p.auto_id));
+		const autos = t.todas("Autos").filter((a) => enVenta.includes(a.estado)).sort((a, b) => a.ingreso < b.ingreso ? 1 : a.ingreso > b.ingreso ? -1 : 0).map((a) => {
+			var _a$km, _fotos$get2;
+			return {
+				id: a.id,
+				marca: a.marca,
+				modelo: a.modelo,
+				anio: a.anio || null,
+				km: (_a$km = a.km) !== null && _a$km !== void 0 ? _a$km : null,
+				color: a.color,
+				moneda: a.moneda === "USD" ? "USD" : "ARS",
+				precio: a.precio || null,
+				vale: !a.precio ? null : a.moneda !== "USD" ? a.precio : dolar > 0 ? Math.round(a.precio * dolar) : null,
+				reservado: a.estado === "reservado",
+				texto: revisados.has(a.id) ? a.descripcion : "",
+				fotos: ((_fotos$get2 = fotos.get(a.id)) !== null && _fotos$get2 !== void 0 ? _fotos$get2 : []).sort((x, y) => x.orden - y.orden).map((f) => [f.id, f.mini || f.id])
+			};
+		});
+		const s = (k) => {
+			var _marca$k;
+			return String((_marca$k = marca[k]) !== null && _marca$k !== void 0 ? _marca$k : "");
+		}, r = {
+			agencia: {
+				telefono: s("telefono"),
+				instagram: s("instagram"),
+				direccion: s("direccion"),
+				horario: s("horario")
+			},
+			autos
+		};
+		try {
+			guarda().put(CLAVE, JSON.stringify(r), 300);
+		} catch (_unused) {}
+		return r;
+	}
+	/** Las chicas quedan a mano unas horas, para no ir al Drive en cada visita. */
+	function fotosCatalogo(c, ids, leer) {
+		const chicas = new Map(c.autos.flatMap((a) => a.fotos.flatMap(([g, m]) => [[g, false], [m, true]]))), r = {}, faltan = [];
+		for (const x of (Array.isArray(ids) ? ids : []).slice(0, 8)) if (chicas.has(x)) {
+			const g = chicas.get(x) && guarda().get("foto_" + x);
+			if (g) r[x] = g;
+			else faltan.push(x);
+		}
+		const n = faltan.length ? leer(faltan) : {};
+		for (const x in n) {
+			r[x] = n[x];
+			if (chicas.get(x) && n[x].length < 95e3) try {
+				guarda().put("foto_" + x, n[x], 21600);
+			} catch (_unused2) {}
+		}
+		return r;
 	}
 	// src/servidor/dia.ts
 	var mas = (f, n) => new Date(Date.parse(f) + n * 864e5).toISOString().slice(0, 10);
@@ -3211,6 +3273,11 @@ No repitas marca, modelo, año, kilómetros ni precio, porque ya van aparte. No 
 					fotos: fotosDe(t, x.id).map((f) => f.id)
 				} : null });
 			}
+			if (n === "catalogo" || n === "catalogoFotos") {
+				var _props$getProperty8;
+				const c = catalogo(t, EN_VENTA, JSON.parse((_props$getProperty8 = props().getProperty("marca")) !== null && _props$getProperty8 !== void 0 ? _props$getProperty8 : "{}"), dolar());
+				return JSON.stringify({ ok: n === "catalogo" ? c : fotosCatalogo(c, a[0], (ids) => leerArchivos(ids, t, (f) => f.tipo === "auto" && f.estado === "ok")) });
+			}
 			const yo = quien(k), ac = Object.prototype.hasOwnProperty.call(ACCIONES, n) ? ACCIONES[n] : null;
 			if (!yo) return JSON.stringify({
 				error: "Volvé a ingresar.",
@@ -3230,7 +3297,10 @@ No repitas marca, modelo, año, kilómetros ni precio, porque ya van aparte. No 
 				yo,
 				token: k
 			}, ...a);
-			if (candado) SpreadsheetApp.flush();
+			if (candado) {
+				SpreadsheetApp.flush();
+				olvidarCatalogo();
+			}
 			return JSON.stringify({ ok: r !== null && r !== void 0 ? r : null });
 		} catch (e) {
 			return JSON.stringify({ error: e.message || "No se pudo completar." });
