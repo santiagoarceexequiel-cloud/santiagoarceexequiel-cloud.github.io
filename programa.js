@@ -417,8 +417,8 @@ var Zappy_ = (function(exports) {
 		"trabado",
 		"listo"
 	];
-	var txt$3 = (x, n = 120) => String(x !== null && x !== void 0 ? x : "").trim().slice(0, n);
-	var digitos = (x) => txt$3(x).replace(/\D/g, "");
+	var txt$4 = (x, n = 120) => String(x !== null && x !== void 0 ? x : "").trim().slice(0, n);
+	var digitos = (x) => txt$4(x).replace(/\D/g, "");
 	var esFecha = (f) => /^\d{4}-\d\d-\d\d$/.test(String(f)) && !isNaN(Date.parse(String(f)));
 	var sumarDias$1 = (f, n) => new Date(Date.parse(f) + n * 864e5).toISOString().slice(0, 10);
 	function vender(t, p, aj, quien, hoy, id) {
@@ -448,8 +448,8 @@ var Zappy_ = (function(exports) {
 		if (capital && !(typeof p.tasa === "number" && p.tasa >= 0 && p.tasa <= 100)) throw new Error("Falta el interés mensual.");
 		const plan = capital ? calcularPlan(capital, p.tasa, p.cuotas, m === "USD" ? aj.redondeo_usd : aj.redondeo_ars, p.primera) : [], intereses = plan.reduce((s, q) => s + q.interes, 0), total = precio + intereses;
 		if (total !== p.total) throw new Error("Cambiaron los ajustes mientras cotizabas. Recargá la página para ver la cuota nueva.");
-		const pat = u ? txt$3(u.patente).toUpperCase().replace(/[^A-Z0-9]/g, "") : "";
-		if (u && !txt$3(u.marca)) throw new Error("Falta la marca del usado.");
+		const pat = u ? txt$4(u.patente).toUpperCase().replace(/[^A-Z0-9]/g, "") : "";
+		if (u && !txt$4(u.marca)) throw new Error("Falta la marca del usado.");
 		if (pat && !/^.{6,7}$/.test(pat)) throw new Error("Revisá la patente del usado.");
 		if (pat && t.todas("Autos").some((x) => x.patente === pat && [
 			"en_preparacion",
@@ -460,13 +460,13 @@ var Zappy_ = (function(exports) {
 		if (dni && !/^\d{6,9}$/.test(dni)) throw new Error("Revisá el DNI del cliente.");
 		let c = ((_p$cliente2 = p.cliente) === null || _p$cliente2 === void 0 ? void 0 : _p$cliente2.id) ? t.buscar("Clientes", p.cliente.id) : dni ? t.todas("Clientes").find((x) => x.dni === dni) : void 0;
 		if (((_p$cliente3 = p.cliente) === null || _p$cliente3 === void 0 ? void 0 : _p$cliente3.id) && !c) throw new Error("No existe ese cliente.");
-		if (!c && !txt$3((_p$cliente4 = p.cliente) === null || _p$cliente4 === void 0 ? void 0 : _p$cliente4.nombre)) throw new Error("Falta el nombre del cliente.");
+		if (!c && !txt$4((_p$cliente4 = p.cliente) === null || _p$cliente4 === void 0 ? void 0 : _p$cliente4.nombre)) throw new Error("Falta el nombre del cliente.");
 		if (!c) {
 			c = {
 				id: id(),
-				nombre: txt$3(p.cliente.nombre),
+				nombre: txt$4(p.cliente.nombre),
 				dni,
-				telefono: txt$3(p.cliente.telefono),
+				telefono: txt$4(p.cliente.telefono),
 				carpeta: "",
 				creado: hoy
 			};
@@ -486,8 +486,8 @@ var Zappy_ = (function(exports) {
 			pid = id();
 			t.agregar("Autos", [{
 				id: pid,
-				marca: txt$3(u.marca),
-				modelo: txt$3(u.modelo),
+				marca: txt$4(u.marca),
+				modelo: txt$4(u.modelo),
 				anio: Number(u.anio) || null,
 				km: Number(u.km) || null,
 				patente: pat,
@@ -557,9 +557,9 @@ var Zappy_ = (function(exports) {
 			tasa: capital ? p.tasa : 0,
 			intereses,
 			permuta_auto_id: pid,
-			garante: txt$3(g === null || g === void 0 ? void 0 : g.nombre),
+			garante: txt$4(g === null || g === void 0 ? void 0 : g.nombre),
 			garante_dni: digitos(g === null || g === void 0 ? void 0 : g.dni),
-			garante_tel: txt$3(g === null || g === void 0 ? void 0 : g.telefono)
+			garante_tel: txt$4(g === null || g === void 0 ? void 0 : g.telefono)
 		}]);
 		t.cambiar("Autos", a, { estado: "vendido" });
 		return v;
@@ -594,11 +594,11 @@ var Zappy_ = (function(exports) {
 		if (!r || !v || v.anulada) throw new Error("No existe ese trámite.");
 		if (!ESTADOS.includes(x.estado)) throw new Error("Revisá el estado.");
 		if (r.requerido && v.entregado) throw new Error("El auto ya se entregó: ese trámite queda como listo.");
-		if (x.estado === "trabado" && !txt$3(x.nota)) throw new Error("Falta qué lo traba.");
+		if (x.estado === "trabado" && !txt$4(x.nota)) throw new Error("Falta qué lo traba.");
 		t.cambiar("Tramites", r, {
 			estado: x.estado,
-			nota: x.estado === "trabado" ? txt$3(x.nota, 300) : "",
-			responsable: txt$3(x.responsable)
+			nota: x.estado === "trabado" ? txt$4(x.nota, 300) : "",
+			responsable: txt$4(x.responsable)
 		});
 		return r;
 	}
@@ -630,11 +630,11 @@ var Zappy_ = (function(exports) {
 	function agregarTramite(t, vid, tipo, vence, id) {
 		const v = t.buscar("Ventas", vid);
 		if (!v || v.anulada) throw new Error("No existe esa venta.");
-		if (!txt$3(tipo) || !esFecha(vence)) throw new Error("Falta qué trámite es o para cuándo.");
+		if (!txt$4(tipo) || !esFecha(vence)) throw new Error("Falta qué trámite es o para cuándo.");
 		t.agregar("Tramites", [{
 			id: id(),
 			auto: v.auto,
-			tipo: txt$3(tipo),
+			tipo: txt$4(tipo),
 			requerido: "",
 			vence,
 			estado: "pendiente",
@@ -1130,7 +1130,7 @@ No repitas marca, modelo, año, kilómetros ni precio, porque ya van aparte. No 
 	}
 	// src/servidor/consultas.ts
 	var _excluded$1 = ["_fila"];
-	var txt$2 = (x, n = 200) => String(x !== null && x !== void 0 ? x : "").trim().slice(0, n);
+	var txt$3 = (x, n = 200) => String(x !== null && x !== void 0 ? x : "").trim().slice(0, n);
 	var cifras = (s) => s.replace(/\D/g, "").slice(-8);
 	var EN_VENTA$1 = [
 		"disponible",
@@ -1138,7 +1138,7 @@ No repitas marca, modelo, año, kilómetros ni precio, porque ya van aparte. No 
 		"en_preparacion"
 	];
 	var dia = (x, hoy) => {
-		const f = txt$2(x, 10);
+		const f = txt$3(x, 10);
 		if (!/^\d{4}-\d\d-\d\d$/.test(f) || isNaN(Date.parse(f)) || f < hoy || f > `${+hoy.slice(0, 4) + 2}`) throw new Error("Revisá cuándo volver a escribirle.");
 		return f;
 	};
@@ -1160,10 +1160,10 @@ No repitas marca, modelo, año, kilómetros ni precio, porque ya van aparte. No 
 	};
 	function nuevaConsulta(t, p, quien, hoy) {
 		var _a$id;
-		const clave = txt$2(p === null || p === void 0 ? void 0 : p.clave, 60);
+		const clave = txt$3(p === null || p === void 0 ? void 0 : p.clave, 60);
 		if (!/^[\w-]{20,60}$/.test(clave)) throw new Error("Probá de nuevo.");
 		if (t.buscar("Consultas", clave)) return clave;
-		const nombre = txt$2(p.nombre, 80), telefono = txt$2(p.telefono, 40).replace(/^\+(?=54)/, "").replace(/^\+/, "00"), a = p.auto_id ? t.buscar("Autos", txt$2(p.auto_id)) : void 0, busca = txt$2(p.busca);
+		const nombre = txt$3(p.nombre, 80), telefono = txt$3(p.telefono, 40).replace(/^\+(?=54)/, "").replace(/^\+/, "00"), a = p.auto_id ? t.buscar("Autos", txt$3(p.auto_id)) : void 0, busca = txt$3(p.busca);
 		if (!nombre) throw new Error("Falta el nombre.");
 		if (telefono && cifras(telefono).length < 8) throw new Error("Revisá el teléfono: le faltan números.");
 		if (p.auto_id && !a) throw new Error("No existe ese auto.");
@@ -1185,7 +1185,7 @@ No repitas marca, modelo, año, kilómetros ni precio, porque ya van aparte. No 
 			hasta: numero(p.hasta) || null,
 			moneda: p.moneda === "USD" ? "USD" : "ARS",
 			origen: ORIGENES.includes(p.origen) ? p.origen : "Otro",
-			notas: nota(hoy, quien, txt$2(p.nota, 500)),
+			notas: nota(hoy, quien, txt$3(p.nota, 500)),
 			estado: "abierta",
 			proximo: dia(p.proximo, hoy),
 			cargada_por: quien
@@ -1196,7 +1196,7 @@ No repitas marca, modelo, año, kilómetros ni precio, porque ya van aparte. No 
 		const c = abierta(t, id);
 		t.cambiar("Consultas", c, {
 			proximo: dia(proximo, hoy),
-			notas: nota(hoy, quien, txt$2(que, 500), c.notas)
+			notas: nota(hoy, quien, txt$3(que, 500), c.notas)
 		});
 	}
 	function cerrarConsulta(t, id, compro, motivo, hoy) {
@@ -1235,7 +1235,7 @@ No repitas marca, modelo, año, kilómetros ni precio, porque ya van aparte. No 
 	/** Pasa un importe de una moneda a otra. Sin cotización no inventa: devuelve null. */
 	var pasar = (n, de, a, cot) => de === a ? n : !cot ? null : Math.round(de === "USD" ? n * cot : n / cot);
 	// src/servidor/gastos.ts
-	var txt$1 = (x, n = 200) => String(x !== null && x !== void 0 ? x : "").trim().slice(0, n);
+	var txt$2 = (x, n = 200) => String(x !== null && x !== void 0 ? x : "").trim().slice(0, n);
 	var EN_STOCK$1 = [
 		"en_preparacion",
 		"disponible",
@@ -1274,16 +1274,16 @@ No repitas marca, modelo, año, kilómetros ni precio, porque ya van aparte. No 
 		};
 	}
 	function nuevoGasto(t, p, quien, hoy, cot) {
-		const clave = txt$1(p === null || p === void 0 ? void 0 : p.clave, 60);
+		const clave = txt$2(p === null || p === void 0 ? void 0 : p.clave, 60);
 		if (!/^[0-9a-f-]{36}$/.test(clave)) throw new Error("No se pudo guardar. Recargá la página.");
 		const ya = t.buscar("Gastos", clave);
 		if (ya) return ya;
-		const a = t.buscar("Autos", txt$1(p.auto_id));
+		const a = t.buscar("Autos", txt$2(p.auto_id));
 		if (!a) throw new Error("No existe ese auto.");
 		if (!GASTOS.includes(p.que)) throw new Error("Elegí en qué se gastó.");
-		if (p.que === "Otro" && !txt$1(p.detalle)) throw new Error("Escribí en qué se gastó.");
+		if (p.que === "Otro" && !txt$2(p.detalle)) throw new Error("Escribí en qué se gastó.");
 		if (!Number.isSafeInteger(p.importe) || p.importe <= 0) throw new Error("Falta cuánto se gastó.");
-		const f = txt$1(p.fecha, 10);
+		const f = txt$2(p.fecha, 10);
 		if (!/^\d{4}-\d\d-\d\d$/.test(f) || isNaN(Date.parse(f)) || f > hoy || f < "2000") throw new Error("Revisá la fecha del gasto.");
 		const m = p.moneda === "USD" ? "USD" : "ARS", c = Number(p.cotizacion) || cot;
 		if (m !== (a.moneda === "USD" ? "USD" : "ARS") && !(c > 0 && c < 1e6)) throw new Error("Falta a cuánto estaba el dólar.");
@@ -1297,7 +1297,7 @@ No repitas marca, modelo, año, kilómetros ni precio, porque ya van aparte. No 
 				a.patente
 			].filter(Boolean).join(" "),
 			que: p.que,
-			detalle: txt$1(p.detalle),
+			detalle: txt$2(p.detalle),
 			importe: p.importe,
 			moneda: m,
 			cotizacion: c > 0 ? c : null,
@@ -1363,6 +1363,96 @@ No repitas marca, modelo, año, kilómetros ni precio, porque ya van aparte. No 
 			else if (c.puesto === null) r.sinCosto++;
 			else r.stock[c.moneda] += c.puesto;
 		}
+		return r;
+	}
+	// src/lib/boleto.ts
+	var DOCS = {
+		documentos: "cédula verde y título",
+		pendiente: "la transferencia"
+	};
+	// src/servidor/boleto.ts
+	var txt$1 = (x, n) => String(x !== null && x !== void 0 ? x : "").replace(/\s+/g, " ").trim().slice(0, n);
+	var dni = (x) => {
+		const d = txt$1(x, 20).replace(/\D/g, "");
+		if (d && !/^\d{6,9}$/.test(d)) throw new Error("Revisá el DNI.");
+		return d;
+	};
+	var cod = (x) => txt$1(x, 40).toUpperCase().replace(/[^A-Z0-9*/-]/g, "");
+	var una = (t, vid) => {
+		const v = t.buscar("Ventas", vid), c = v && t.buscar("Clientes", v.cliente_id), a = v && t.buscar("Autos", v.auto_id);
+		if (!v || !c || !a || v.anulada || v.origen !== "venta") throw new Error("No existe esa venta.");
+		return {
+			v,
+			c,
+			a
+		};
+	};
+	function boleto(t, vid, vende) {
+		var _v$entrega, _v$intereses, _u$anio, _u$patente;
+		const { v, c, a } = una(t, vid), u = v.permuta_auto_id ? t.buscar("Autos", v.permuta_auto_id) : void 0, q = (k) => t.todas("Cuotas").filter((x) => x.venta_id === vid && x.tipo === k).sort((x, y) => x.numero - y.numero).map((x) => ({
+			importe: x.importe,
+			vence: x.vence
+		})), nuevo = !v.boleto;
+		return {
+			id: v.id,
+			fecha: v.fecha,
+			cliente: c.nombre,
+			cliente_id: c.id,
+			moneda: v.moneda,
+			precio: v.precio,
+			entrega: (_v$entrega = v.entrega) !== null && _v$entrega !== void 0 ? _v$entrega : 0,
+			intereses: (_v$intereses = v.intereses) !== null && _v$intereses !== void 0 ? _v$intereses : 0,
+			total: v.total,
+			auto: {
+				marca: a.marca,
+				modelo: a.modelo,
+				anio: a.anio,
+				patente: a.patente
+			},
+			usado: v.permuta ? {
+				nombre: u ? [u.marca, u.modelo].filter(Boolean).join(" ") : "",
+				anio: (_u$anio = u === null || u === void 0 ? void 0 : u.anio) !== null && _u$anio !== void 0 ? _u$anio : null,
+				patente: (_u$patente = u === null || u === void 0 ? void 0 : u.patente) !== null && _u$patente !== void 0 ? _u$patente : "",
+				valor: v.permuta
+			} : null,
+			cuotas: q("cuota"),
+			adicionales: q("adicional"),
+			vende,
+			datos: _objectSpread2({
+				dni: c.dni,
+				domicilio: c.domicilio,
+				tipo: a.tipo,
+				motor: a.motor,
+				chasis: a.chasis
+			}, nuevo ? DOCS : JSON.parse(v.boleto))
+		};
+	}
+	function guardarBoleto(t, vid, p) {
+		const { v, c, a } = una(t, vid), d = dni(p === null || p === void 0 ? void 0 : p.dni);
+		if (d && d !== c.dni && t.todas("Clientes").some((x) => x.id !== c.id && x.dni === d)) throw new Error("Ese DNI ya es de otro cliente.");
+		t.cambiar("Clientes", c, _objectSpread2(_objectSpread2({}, d ? { dni: d } : {}), {}, { domicilio: txt$1(p.domicilio, 200) }));
+		t.cambiar("Autos", a, {
+			tipo: txt$1(p.tipo, 40),
+			motor: cod(p.motor),
+			chasis: cod(p.chasis)
+		});
+		t.cambiar("Ventas", v, { boleto: JSON.stringify({
+			documentos: txt$1(p.documentos, 200),
+			pendiente: txt$1(p.pendiente, 200)
+		}) });
+		return v;
+	}
+	function revisarVende(p) {
+		const n = txt$1(p === null || p === void 0 ? void 0 : p.punitorio, 6).replace(",", ".");
+		if (!/^\d(\.\d{1,2})?$/.test(n)) throw new Error("Revisá el interés por atraso.");
+		const r = {
+			nombre: txt$1(p.nombre, 90),
+			dni: dni(p.dni),
+			domicilio: txt$1(p.domicilio, 200),
+			lugar: txt$1(p.lugar, 200),
+			punitorio: n.replace(".", ",")
+		};
+		if (!r.nombre || !r.dni || !r.domicilio || !r.lugar) throw new Error("Completá los datos de quien vende.");
 		return r;
 	}
 	// src/servidor/actualizar.ts
@@ -1431,7 +1521,8 @@ No repitas marca, modelo, año, kilómetros ni precio, porque ya van aparte. No 
 			"dni",
 			"telefono",
 			"carpeta",
-			"creado"
+			"creado",
+			"domicilio"
 		],
 		Autos: [
 			"id",
@@ -1449,7 +1540,10 @@ No repitas marca, modelo, año, kilómetros ni precio, porque ya van aparte. No 
 			"costo",
 			"ingreso",
 			"detalles",
-			"descripcion"
+			"descripcion",
+			"tipo",
+			"motor",
+			"chasis"
 		],
 		Ventas: [
 			"id",
@@ -1479,7 +1573,8 @@ No repitas marca, modelo, año, kilómetros ni precio, porque ya van aparte. No 
 			"garante_dni",
 			"garante_tel",
 			"entregado",
-			"retirado_por"
+			"retirado_por",
+			"boleto"
 		],
 		Cuotas: [
 			"id",
@@ -1898,9 +1993,9 @@ No repitas marca, modelo, año, kilómetros ni precio, porque ya van aparte. No 
 		return x;
 	}
 	function alDia() {
-		if (props().getProperty("esquema") !== "7") {
+		if (props().getProperty("esquema") !== "8") {
 			prepararSolapas(SpreadsheetApp.getActive());
-			props().setProperty("esquema", "7");
+			props().setProperty("esquema", "8");
 		}
 	}
 	var ACCIONES = {
@@ -2488,6 +2583,36 @@ No repitas marca, modelo, año, kilómetros ni precio, porque ya van aparte. No 
 			escribe: true,
 			f: ({ t }, x) => reabrirConsulta(t, x, hoy())
 		},
+		boleto: {
+			roles: VENTA,
+			f: ({ t }, vid) => {
+				var _props$getProperty6;
+				return boleto(t, vid, _objectSpread2({
+					nombre: "",
+					dni: "",
+					domicilio: "",
+					lugar: "",
+					punitorio: "1"
+				}, JSON.parse((_props$getProperty6 = props().getProperty("vende")) !== null && _props$getProperty6 !== void 0 ? _props$getProperty6 : "{}")));
+			}
+		},
+		guardarBoleto: {
+			roles: VENTA,
+			escribe: true,
+			f: (c, vid, p) => {
+				const v = guardarBoleto(c.t, vid, p);
+				anotar(c, "Boleto", `${v.auto} a ${v.cliente}`);
+			}
+		},
+		guardarVende: {
+			roles: OFICINA,
+			escribe: true,
+			f: (c, p) => {
+				const r = revisarVende(p);
+				props().setProperty("vende", JSON.stringify(r));
+				anotar(c, "Quién vende en los boletos", r.nombre);
+			}
+		},
 		gastosAuto: {
 			roles: OFICINA,
 			f: ({ t }, aid) => {
@@ -2566,7 +2691,7 @@ No repitas marca, modelo, año, kilómetros ni precio, porque ya van aparte. No 
 		cuenta: {
 			roles: COBRO,
 			f: ({ t }, vid) => {
-				var _props$getProperty6;
+				var _props$getProperty7;
 				const { vivas, cuotas } = cuentas(t), v = vivas.get(vid);
 				if (!v) throw new Error("No existe esa venta.");
 				return {
@@ -2575,7 +2700,7 @@ No repitas marca, modelo, año, kilómetros ni precio, porque ya van aparte. No 
 					auto: v.auto,
 					moneda: v.moneda,
 					cuotas: v.cuotas,
-					cotizacion: Number((_props$getProperty6 = props().getProperty("cotizacion")) !== null && _props$getProperty6 !== void 0 ? _props$getProperty6 : 0),
+					cotizacion: Number((_props$getProperty7 = props().getProperty("cotizacion")) !== null && _props$getProperty7 !== void 0 ? _props$getProperty7 : 0),
 					pendientes: cuotas.filter((q) => q.venta_id === vid && q.saldo > 0).map(({ id, tipo, numero, vence, saldo }) => ({
 						id,
 						tipo,
