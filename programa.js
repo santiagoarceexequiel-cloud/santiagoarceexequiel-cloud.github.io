@@ -366,7 +366,7 @@ var Zappy_ = (function(exports) {
 		],
 		[
 			"adicional_meses",
-			"Meses entre adicionales",
+			"Meses entre adicionales, si no se cambia",
 			1,
 			24
 		],
