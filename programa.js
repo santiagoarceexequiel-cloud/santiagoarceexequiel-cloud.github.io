@@ -1389,8 +1389,10 @@ No repitas marca, modelo, año, kilómetros ni precio, porque ya van aparte. No 
 	};
 	function boleto(t, vid, vende) {
 		var _v$entrega, _v$intereses, _u$anio, _u$patente;
-		const { v, c, a } = una(t, vid), u = v.permuta_auto_id ? t.buscar("Autos", v.permuta_auto_id) : void 0, q = (k) => t.todas("Cuotas").filter((x) => x.venta_id === vid && x.tipo === k).sort((x, y) => x.numero - y.numero).map((x) => ({
+		const { v, c, a } = una(t, vid), u = v.permuta_auto_id ? t.buscar("Autos", v.permuta_auto_id) : void 0, q = (k) => cuentas(t).cuotas.filter((x) => x.venta_id === vid && x.tipo === k).sort((x, y) => x.numero - y.numero).map((x) => ({
+			numero: x.numero,
 			importe: x.importe,
+			saldo: x.saldo,
 			vence: x.vence
 		})), nuevo = !v.boleto;
 		return {
@@ -1417,6 +1419,10 @@ No repitas marca, modelo, año, kilómetros ni precio, porque ya van aparte. No 
 			} : null,
 			cuotas: q("cuota"),
 			adicionales: q("adicional"),
+			garante: v.garante ? {
+				nombre: v.garante,
+				dni: v.garante_dni
+			} : null,
 			vende,
 			datos: _objectSpread2({
 				dni: c.dni,
